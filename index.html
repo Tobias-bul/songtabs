@@ -11,7 +11,7 @@ button{flex:1;padding:12px;border-radius:10px;background:#2a2c36;color:#eee;bord
 <h1>🎵 SongTabs</h1>
 <div class="r"><label class="b">Nahrát MP3 / MP4<input id="f" type="file" accept="audio/*,video/*"></label>
 <select id="i"><option value="kalimba">Kalimba (17 jazyčků)</option><option value="stylophone">Stylophone</option><option value="piano">Klavír</option><option value="ukulele">Ukulele – akordy</option><option value="guitar">Kytara – akordy</option><option value="cajon">Cajón</option><option value="drums">Bicí</option></select></div>
-<div class="r"><select id="mo"><option value="orig">🔊 Původní zvuk</option><option value="syn">🎹 Jen nástroj</option><option value="both">🎧 Obojí</option></select><select id="ra"><option value="250">Melodie: bez basů</option><option value="150">Melodie: i s basy</option><option value="400">Melodie: jen výšky</option></select></div><div class="r"><button id="mt">🥁 Metronom</button><input id="bp" type="number" value="100" min="40" max="220"></div><div class="r"><button id="ds">⬇ Noty SVG</button><button id="dx">⬇ MusicXML</button><button id="dp">🖨 PDF</button></div><div id="st">Vyber písničku.</div>
+<div class="r"><select id="mo"><option value="orig">🔊 Původní zvuk</option><option value="syn">🎹 Jen nástroj</option><option value="both">🎧 Obojí</option></select><select id="ra"><option value="250">Melodie: bez basů</option><option value="150">Melodie: i s basy</option><option value="400">Melodie: jen výšky</option></select></div><div class="r"><select id="sr"><option value="m">Zdroj: celá nahrávka</option><option value="s">Zdroj: bez zpěvu (L−R)</option></select><select id="sm"><option value="2">Zápis: osminy</option><option value="1">Zápis: šestnáctiny</option><option value="4">Zápis: čtvrťové</option></select></div><div class="r"><button id="mt">🥁 Metronom</button><input id="bp" type="number" value="100" min="40" max="220" step="0.1"><input id="of" type="number" value="0" step="10" title="posun v ms"></div><div class="r"><button id="ds">⬇ Noty SVG</button><button id="dx">⬇ MusicXML</button><button id="dp">🖨 PDF</button></div><div id="st">Vyber písničku.</div>
 <canvas id="cv"></canvas><audio id="au" controls></audio><div id="sh"></div><pre id="tx"></pre>
 <script>
 const $=i=>document.getElementById(i),N=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],SC=[0,2,4,5,7,9,11],
@@ -24,46 +24,54 @@ const itp=(a,t)=>{const i=Math.floor(t);return i<0||i+1>=a.length?0:a[i]*(1-t+i)
 $('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;au.src=URL.createObjectURL(f);$('st').textContent='Dekóduji…';
 try{const X=new (window.AudioContext||window.webkitAudioContext)({sampleRate:22050});const ab=await X.decodeAudioData(await f.arrayBuffer());X.close();
 AB=ab;await run()}catch(er){$('st').textContent='Chyba: '+er.message}};
-async function run(){$('st').textContent='Analyzuji…';A=await analyze(AB,+$('ra').value);$('bp').value=Math.round(A.bpm);$('st').textContent='Hotovo · '+Math.round(A.bpm)+' BPM';render()}
-$('ra').onchange=()=>AB&&run();
+async function run(){$('st').textContent='Analyzuji…';A=await analyze(AB,+$('ra').value,$('sr').value);$('bp').value=A.bpm.toFixed(1);$('st').textContent='Hotovo · '+A.bpm.toFixed(1)+' BPM · '+(A.sw?'swingový':'rovný')+' groove · modré noty = zpěv/střed';render()}
+$('ra').onchange=$('sr').onchange=()=>AB&&run();$('sm').onchange=()=>A&&render();
 $('i').onchange=e=>{inst=e.target.value;render()};
-async function analyze(ab,lowHz){
-const ds=Math.max(1,Math.round(ab.sampleRate/22050)),sr=ab.sampleRate/ds,ch=[];for(let k=0;k<ab.numberOfChannels;k++)ch.push(ab.getChannelData(k));
-const L=Math.min(Math.floor(ab.length/ds),sr*360),x=new Float32Array(L);
-for(let i=0;i<L;i++){let s=0;for(const d of ch)for(let k=0;k<ds;k++)s+=d[i*ds+k];x[i]=s/(ch.length*ds)}
-const n=4096,hop=1024,h2=n/2,dt=hop/sr,off=n/2/sr,bf=sr/n,F=Math.floor((L-n)/hop),win=new Float32Array(n);
+async function analyze(ab,lowHz,mode){
+const ds=Math.max(1,Math.round(ab.sampleRate/22050)),sr=ab.sampleRate/ds,nc=ab.numberOfChannels,c0=ab.getChannelData(0),c1=ab.getChannelData(nc>1?1:0),L=Math.min(Math.floor(ab.length/ds),sr*360),mid=new Float32Array(L),sd=nc>1?new Float32Array(L):null;
+for(let i=0;i<L;i++){let a=0,b=0;for(let k=0;k<ds;k++){a+=c0[i*ds+k];b+=c1[i*ds+k]}a/=ds;b/=ds;mid[i]=(a+b)/2;if(sd)sd[i]=(a-b)/2}
+const src=mode=='s'&&sd?sd:mid,n=4096,hop=1024,h2=n/2,dt=hop/sr,offB=(n/4-hop/2)/sr,offN=n/4/sr,bf=sr/n,F=Math.floor((L-n)/hop),win=new Float32Array(n);
 for(let i=0;i<n;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(n-1));
-const re=new Float32Array(n),im=new Float32Array(n),rg=(a,b)=>[Math.round(a/bf),Math.round(b/bf)],
-bl=rg(40,150),bm=rg(1500,5000),bh=rg(7000,11000),k0=Math.round(lowHz/bf),k1=Math.round(1200/bf),
-pt=new Int8Array(h2);for(let k=1;k<h2;k++)pt[k]=pc(Math.round(69+12*Math.log2(k*bf/440)));
-const mel=new Int16Array(F),lo=new Float32Array(F),mi=new Float32Array(F),hi=new Float32Array(F),env=new Float32Array(F),chr=[];
-let mag=new Float32Array(h2),pv=new Float32Array(h2);
-for(let f=0;f<F;f++){let e=0;for(let i=0;i<n;i++){re[i]=x[f*hop+i]*win[i];im[i]=0;e+=re[i]*re[i]}
-fft(re,im);for(let k=0;k<h2;k++)mag[k]=Math.hypot(re[k],im[k]);
-const fl=(a,b)=>{let s=0;for(let k=a;k<=b;k++)s+=Math.max(0,mag[k]-pv[k]);return s};
-lo[f]=fl(...bl);mi[f]=fl(...bm);hi[f]=fl(...bh);env[f]=fl(rg(40,11000)[0],rg(40,11000)[1]);
-let bk=0,bv=-1,mean=0;for(let k=k0;k<=k1;k++){mean+=mag[k];const p=mag[k]+.6*mag[2*k]+.4*mag[3*k]+.2*mag[4*k];if(p>bv){bv=p;bk=k}}
-mean/=(k1-k0+1);const ok=Math.sqrt(e/n)>.004&&mag[bk]>4*mean;
-if(ok){const a=Math.log(mag[bk-1]+1e-6),b=Math.log(mag[bk]+1e-6),cc=Math.log(mag[bk+1]+1e-6),d=.5*(a-cc)/(a-2*b+cc||1),fq=(bk+d)*bf;mel[f]=Math.round(69+12*Math.log2(fq/440))}
-const cr=new Float32Array(12);for(let k=Math.round((lowHz>=250?130:65)/bf);k<=Math.round(2000/bf);k++)cr[pt[k]]+=mag[k];chr.push(cr);
+const re=new Float32Array(n),im=new Float32Array(n),rg=(a,b)=>[Math.round(a/bf),Math.round(b/bf)],bl=rg(40,150),bm=rg(1500,5000),bh=rg(7000,11000),ba=rg(40,11000),kmax=Math.round(4000/bf),
+lo=new Float32Array(F),mi=new Float32Array(F),hi=new Float32Array(F),env=new Float32Array(F),cn=new Float32Array(F),SM=new Float32Array(F*kmax);
+let mag=new Float32Array(h2),pv=new Float32Array(h2);const m2=new Float32Array(h2),fr=(sg,f,mg)=>{for(let i=0;i<n;i++){re[i]=sg[f*hop+i]*win[i];im[i]=0}fft(re,im);for(let k=0;k<h2;k++)mg[k]=Math.hypot(re[k],im[k])};
+for(let f=0;f<F;f++){fr(mid,f,mag);const fl=(a,b)=>{let s=0;for(let k=a;k<=b;k++)s+=Math.max(0,mag[k]-pv[k]);return s};const fb=r=>fl(...r)/(r[1]-r[0]+1);lo[f]=fb(bl);mi[f]=fb(bm);hi[f]=fb(bh);env[f]=fl(...ba);
+let sg=mag;if(src!==mid){fr(src,f,m2);sg=m2}for(let k=0;k<kmax;k++)SM[f*kmax+k]=sg[k];
+if(sd){let em=0,es=0;for(let i=f*hop;i<f*hop+n;i+=4){em+=mid[i]*mid[i];es+=sd[i]*sd[i]}cn[f]=em/(em+es+1e-9)}else cn[f]=.5;
 [mag,pv]=[pv,mag];if(f%40==0){$('st').textContent='Analyzuji '+Math.round(f/F*100)+' %';await sleep()}}
-// tempo
-let bpm=100,bs=-1;for(let b=70;b<=170;b++){const lag=60/b/dt;let s=0;for(let i=0;i<F-40;i++)s+=env[i]*(itp(env,i+lag)+.5*itp(env,i+2*lag));if(s>bs){bs=s;bpm=b}}
-const beat=60/bpm;let ph=0;bs=-1;for(let p=0;p<24;p++){const o=p/24*beat;let s=0;for(let t=o;t<F*dt;t+=beat)s+=itp(env,t/dt);if(s>bs){bs=s;ph=o}}
-ph+=off;const step=beat/4;
-// melody
-const m2=Int16Array.from(mel),notes=[];for(let i=1;i<F-1;i++)m2[i]=[mel[i-1],mel[i],mel[i+1]].sort((p,q)=>p-q)[1];
-for(let i=1,s=0;i<=F;i++)if(i==F||m2[i]!=m2[s]){if(m2[s]>0&&i-s>=2)notes.push({t:s*dt+off,d:(i-s)*dt,m:m2[s]});s=i}
-// chords
+// ladění
+let sx=0,sy=0;const a0=Math.round(300/bf),a1=Math.round(2000/bf);for(let f=0;f<F;f+=2){const o=f*kmax;let fm=0;for(let k=a0;k<a1;k++)fm=Math.max(fm,SM[o+k]);for(let k=a0;k<a1;k++){const a=SM[o+k],l=SM[o+k-1],r=SM[o+k+1];if(a>l&&a>=r&&a>.3*fm){const d=.5*(l-r)/(l-2*a+r),mm=69+12*Math.log2((k+d)*bf/440),an=2*Math.PI*(mm-Math.round(mm));sx+=a*Math.cos(an);sy+=a*Math.sin(an)}}}
+const ref=440*2**(Math.atan2(sy,sx)/(2*Math.PI)/12);
+// melodie: salience + Viterbi
+const mLo=Math.max(36,Math.ceil(69+12*Math.log2(lowHz/440))),S=88-mLo+1,sal=new Float32Array(F*S),fmx=new Float32Array(F),flat=new Float32Array(F);
+for(let f=0;f<F;f++){const o=f*kmax;let mx=0,sm=0;for(let j=0;j<S;j++){const fq=ref*2**((mLo+j-69)/12);let v=0;for(let h=1;h<=4;h++){const b=Math.round(fq*h/bf);if(b+1>=kmax)break;v+=(1.1-.2*h)*Math.sqrt(Math.max(SM[o+b-1],SM[o+b],SM[o+b+1]))}sal[f*S+j]=v;sm+=v;if(v>mx)mx=v}fmx[f]=mx;if(mx>0){for(let j=0;j<S;j++)sal[f*S+j]/=mx;flat[f]=sm/mx/S}}
+const avg=fmx.reduce((a,b)=>a+b,0)/F,U=S,NS=S+1,bp=new Uint8Array(F*NS),em=(f,j)=>j==U?.3+Math.max(0,flat[f]-.3)*2.5+(fmx[f]<.3*avg?2:0):sal[f*S+j]**3*(1-.008*Math.abs(mLo+j-67));
+let sc=new Float32Array(NS),ns=new Float32Array(NS);for(let j=0;j<NS;j++)sc[j]=em(0,j);
+for(let f=1;f<F;f++){for(let j=0;j<NS;j++){let b=-1e9,bi=0;for(let i=0;i<NS;i++){const v=sc[i]-(i==j?0:(i==U||j==U)?.3:.06*Math.min(Math.abs(i-j),12));if(v>b){b=v;bi=i}}ns[j]=b+em(f,j);bp[f*NS+j]=bi}[sc,ns]=[ns,sc]}
+const st=new Int16Array(F);let bj=0,bv=-1e9;for(let j=0;j<NS;j++)if(sc[j]>bv){bv=sc[j];bj=j}for(let f=F-1;f>=0;f--){st[f]=bj;bj=bp[f*NS+bj]}
+const notes=[];for(let i=0,s=0;i<=F;i++)if(i==F||st[i]!=st[s]){if(st[s]!=U&&i-s>=2){let c=0;for(let q=s;q<i;q++)c+=cn[q];notes.push({t:s*dt+offN,d:(i-s)*dt,m:mLo+st[s],v:c/(i-s)})}s=i}
+// tempo, fáze, první doba
+let bpm=100,bs=-1;for(let b=70;b<=170;b++){const lag=60/b/dt;let q=0;for(let i=0;i<F-40;i++)q+=env[i]*(itp(env,i+lag)+.5*itp(env,i+2*lag));if(q>bs){bs=q;bpm=b}}
+let ph=0,bb=-1,B=bpm;for(let b=bpm-2;b<=bpm+2;b+=.05){const bt=60/b;for(let p=0;p<32;p++){const o=p/32*bt;let q=0,c=0;for(let t=o;t<F*dt-bt;t+=bt){q+=itp(env,t/dt);c++}q/=c||1;if(q>bb){bb=q;ph=o;B=b}}}
+const beat=60/B;let bd=0,bq=-1;for(let d=0;d<4;d++){let q=0;for(let t=ph+d*beat;t<F*dt-beat;t+=4*beat)q+=Math.max(0,itp(lo,t/dt)-2*itp(mi,t/dt))+.05*itp(env,t/dt);if(q>bq){bq=q;bd=d}}
+ph+=bd*beat+offB;ph-=4*beat*Math.ceil(ph/(4*beat));const step=beat/4;
+// akordy
+const pt=new Int8Array(kmax),kc0=Math.round((lowHz>=250?130:65)/bf),kc1=Math.round(2000/bf);for(let k=1;k<kmax;k++)pt[k]=pc(Math.round(69+12*Math.log2(k*bf/ref)));
 const T=[],chords=[],cw=beat*2;for(let r=0;r<12;r++)T.push([r,[0,4,7]],[r,[0,3,7]]);
-for(let t0=ph-off;t0<F*dt;t0+=cw){const v=new Float32Array(12);for(let i=Math.max(0,Math.round(t0/dt));i<Math.min(F,Math.round((t0+cw)/dt));i++)for(let k=0;k<12;k++)v[k]+=chr[i][k];
-const nv=Math.hypot(...v);if(nv<1)continue;let bn='',bsc=-1;for(const[r,iv]of T){let s=0;for(const q of iv)s+=v[(r+q)%12];s/=nv*1.73;if(s>bsc){bsc=s;bn=N[r]+(iv[1]==3?'m':'')}}
-const l=chords[chords.length-1];if(l&&l.n==bn&&Math.abs(l.t+l.d-(t0+off))<.01)l.d+=cw;else chords.push({t:t0+off,d:cw,n:bn})}
-// drums
-const pk=(a)=>{let g=0;for(const v of a)g+=v;g/=a.length;const o=new Set();for(let i=8;i<a.length-8;i++){let m=0;for(let j=-8;j<=8;j++)m+=a[i+j];m/=17;if(a[i]>a[i-1]&&a[i]>=a[i+1]&&a[i]>m*2+g*.6)o.add(Math.max(0,Math.round((i*dt+off-ph)/step)))}return[...o].sort((p,q)=>p-q)};
-const dr={k:pk(lo),s:pk(mi),h:pk(hi)},ho=new Array(8).fill(0),nbar=Math.max(1,F*dt/(beat*4));new Set([...dr.k,...dr.s,...dr.h]).forEach(k=>{if(k>=0&&k%2==0)ho[(k/2)%8]++});
+for(let T0=ph+Math.ceil(-ph/cw)*cw;T0<F*dt;T0+=cw){const v=new Float32Array(12);for(let i=Math.max(0,Math.round((T0-offN)/dt));i<Math.min(F,Math.round((T0+cw-offN)/dt));i++)for(let k=kc0;k<=kc1;k++)v[pt[k]]+=SM[i*kmax+k];
+const nv=Math.hypot(...v);if(nv<1)continue;let bn='',bsc=-1;for(const[r,iv]of T){let q=0;for(const x of iv)q+=v[(r+x)%12];q/=nv*1.73;if(q>bsc){bsc=q;bn=N[r]+(iv[1]==3?'m':'')}}
+const l=chords[chords.length-1];if(l&&l.n==bn&&Math.abs(l.t+l.d-T0)<.01)l.d+=cw;else chords.push({t:T0,d:cw,n:bn})}
+// bicí: detekce + groove
+const pk=(a,ok)=>{let g=0;for(const v of a)g+=v;g/=a.length;const o=new Set();for(let i=8;i<a.length-8;i++){let m=0;for(let j=-8;j<=8;j++)m+=a[i+j];m/=17;if(a[i]>a[i-1]&&a[i]>=a[i+1]&&a[i]>m*2+g*.6&&ok(i))o.add(Math.max(0,Math.round((i*dt+offB-ph)/step)))}return[...o].sort((p,q)=>p-q)};
+const x3=(a,i)=>Math.max(a[i-1],a[i],a[i+1]),R={k:pk(lo,i=>x3(lo,i)>3*x3(mi,i)),s:pk(mi,i=>x3(lo,i)<=3*x3(mi,i)&&x3(mi,i)>.6*x3(hi,i)),h:pk(hi,i=>x3(hi,i)>2*x3(mi,i))},nB=Math.max(1,Math.ceil((Math.max(0,...R.k,...R.s,...R.h)+1)/16)),cnt={},bdn=new Array(nB).fill(0),th={k:.35,s:.4,h:.3},pat={};
+for(const l of['k','s','h']){cnt[l]=new Array(16).fill(0);R[l].forEach(k=>{cnt[l][k%16]++;bdn[k>>4]++});pat[l]=cnt[l].map(c=>c/nB>=th[l])}
+pat.s=pat.s.map((v,i)=>v&&i%2==0);if(!pat.s.some(v=>v))pat.s=pat.s.map((v,i)=>i==4||i==12);if(pat.h.filter((v,i)=>v&&i%2==0).length>=5)pat.h=pat.h.map((v,i)=>i%2==0);if(!pat.k[0])pat.k[0]=true;
+const med=[...bdn].sort((a,b)=>a-b)[nB>>1],dr={k:[],s:[],h:[]};
+for(let b=0;b<nB;b++){if(bdn[b]<3)continue;const fill=bdn[b]>Math.max(1.6*med,med+5)&&b>0;for(const l of['k','s','h']){if(fill){if(l!='h')R[l].filter(k=>k>>4==b).forEach(k=>dr[l].push(k))}else pat[l].forEach((v,i)=>v&&dr[l].push(b*16+i))}}
+let c2=0,c3=0;[...R.k,...R.s,...R.h].forEach(k=>{if(k%4==2)c2++;if(k%4==3)c3++});
+const ho=new Array(8).fill(0),nbar=Math.max(1,F*dt/(beat*4));new Set([...R.k,...R.s,...R.h]).forEach(k=>{if(k%2==0)ho[(k/2)%8]++});
 let str=ho.map(v=>v/nbar>.45);if(!str[0]||str.filter(v=>v).length<3)str=[1,0,1,1,0,1,1,1].map(v=>!!v);
-return{notes,chords,bpm,beat,ph,step,dr,str}}
+return{notes,chords,bpm:B,beat,ph,step,dr,str,sw:c3>1.4*c2&&c3>nB*2}}
 function fold(m,a,b){while(m<a)m+=12;while(m>b)m-=12;return m}
 function snap(m){for(let d=0;d<3;d++){if(SC.includes(pc(m+d)))return m+d;if(SC.includes(pc(m-d)))return m-d}return m}
 const nm=m=>N[pc(m)]+(Math.floor(m/12)-1);
@@ -74,9 +82,9 @@ M.grid=G;G.forEach(([l,ks],i)=>{M.lanes.push({l});ks.forEach(k=>ev.push({t:A.ph+
 const nt=A.notes;
 if(inst=='kalimba'){let bs=0,bc=1e9;for(let s=-6;s<=5;s++){let q=0;nt.forEach(o=>{if(!SC.includes(pc(o.m+s)))q+=o.d});if(q<bc){bc=q;bs=s}}M.tr=bs;
 KAL.forEach(m=>M.lanes.push({l:({0:1,2:2,4:3,5:4,7:5,9:6,11:7})[pc(m)]+["","'","''"][Math.min(2,Math.max(0,Math.floor((m-60)/12)))]}));
-nt.forEach(o=>{const m=snap(fold(o.m+bs,60,87)),i=KAL.indexOf(m);if(i>=0)ev.push({t:o.t,d:o.d,ln:i,l:M.lanes[i].l,m})})}
+nt.forEach(o=>{const m=snap(fold(o.m+bs,60,87)),i=KAL.indexOf(m);if(i>=0)ev.push({t:o.t,d:o.d,ln:i,l:M.lanes[i].l,m,v:o.v})})}
 else{const[a,b]=inst=='piano'?[48,84]:[60,84];for(let m=a;m<=b;m++)M.lanes.push({l:nm(m),b:N[pc(m)].includes('#')});
-nt.forEach(o=>{const m=fold(o.m,a,b);ev.push({t:o.t,d:o.d,ln:m-a,l:nm(m),m})})}}
+nt.forEach(o=>{const m=fold(o.m,a,b);ev.push({t:o.t,d:o.d,ln:m-a,l:nm(m),m,v:o.v})})}}
 function txt(){const bd=A.beat*4,by={},add=(t,s)=>{const b=Math.max(0,Math.floor((t-A.ph)/bd));(by[b]=by[b]||[]).push(s)};let o='Tempo ≈ '+Math.round(A.bpm)+' BPM'+(inst=='kalimba'?' · transpozice '+(M.tr>0?'+':'')+M.tr+' půltónů · ´ = oktáva výš':'')+'\n\n';
 if(M.grid){const mx=Math.max(0,...M.grid.flatMap(g=>g[1]));for(let b=0;b<=mx/16;b++){o+='Takt '+(b+1)+'\n';M.grid.forEach(([l,ks])=>{let r='';for(let p=0;p<16;p++)r+=(p%4==0?'|':'')+(ks.includes(b*16+p)?'x':'.');o+=l.padEnd(7)+r+'|\n'});o+='\n'}return o}
 if(M.chord)return o+'Rytmus: '+A.str.map((v,j)=>v?(j%2?'↑':'↓'):'·').join(' ')+'   (1 & 2 & 3 & 4 &)\n\n'+A.chords.map(x=>fm(x.t)+'  '+x.n.padEnd(4)+Math.round(x.d/A.beat)+' dob').join('\n');{M.ev.forEach(e=>add(e.t,e.l));if(inst=='piano'){o+='Akordy: '+A.chords.map(x=>x.n).join(' ')+'\n\n'}}
@@ -98,7 +106,7 @@ const e8=Math.floor((t-A.ph)/A.beat*2),lb=['1','&','2','&','3','&','4','&'];for(
 const n=M.lanes.length,w=W/n,hy=H-34,pps=90,act={};
 M.lanes.forEach((l,i)=>{c.fillStyle=l.b?'#14151a':'#22242d';c.fillRect(i*w,0,w,hy)});
 for(const e of M.ev){const yb=hy-(e.t-t)*pps,h=Math.max(e.d*pps,9),y=yb-h;if(y>hy||yb<0)continue;const on=t>=e.t&&t<e.t+e.d;if(on)act[e.ln]=1;
-c.fillStyle=on?'#fff':'#ffb454';const bb=Math.min(yb,hy);c.fillRect(e.ln*w+1,y,w-2,bb-y);if(w>=13){c.fillStyle='#111';c.font=Math.min(11,w*.6)+'px system-ui';c.textAlign='center';c.fillText(e.l,e.ln*w+w/2,Math.min(yb,hy)-2)}}
+c.fillStyle=on?'#fff':(e.v>.85?'#7ec8ff':'#ffb454');const bb=Math.min(yb,hy);c.fillRect(e.ln*w+1,y,w-2,bb-y);if(w>=13){c.fillStyle='#111';c.font=Math.min(11,w*.6)+'px system-ui';c.textAlign='center';c.fillText(e.l,e.ln*w+w/2,Math.min(yb,hy)-2)}}
 c.fillStyle='#ff5d5d';c.fillRect(0,hy,W,2);
 M.lanes.forEach((l,i)=>{c.fillStyle=act[i]?'#ffb454':(l.b?'#000':'#3a3d4a');c.fillRect(i*w+1,hy+3,w-2,H-hy-3);if(w>=13||!l.b){c.fillStyle=act[i]?'#111':'#ddd';c.font=Math.min(12,Math.max(8,w*.5))+'px system-ui';c.textAlign='center';if(w>=10)c.fillText(l.l,i*w+w/2,H-12)}})}
 function render(){if(!A)return;model();M.syn=M.chord?A.chords.flatMap(c=>{const r=[],h=A.beat/2;for(let e=Math.ceil((c.t-A.ph)/h-.01);A.ph+e*h<c.t+c.d-.01;e++)if(A.str[((e%8)+8)%8])r.push({t:A.ph+e*h,d:h,ch:c.n});return r}):M.ev;reset();try{$('sh').innerHTML=sheet()}catch(er){$('sh').textContent='Chyba not: '+er.message}$('tx').textContent=txt()}
@@ -124,11 +132,11 @@ hm=h=>{const r=h.replace('m',''),mn=h.endsWith('m');return'<harmony><root><root-
 rest=(n,h)=>{let s='';for(const d of D)while(n>=d){s+=(h?hm(h):'')+'<note><rest/>'+dur(d)+'</note>';h=0;n-=d}return s},
 nt=(m,d)=>{const s=N[pc(m)];return'<note><pitch><step>'+s[0]+'</step>'+(s[1]?'<alter>1</alter>':'')+'<octave>'+(Math.floor(m/12)-1)+'</octave></pitch>'+dur(d)+'</note>'},
 DP=[['F',4],['C',5],['G',5]],pn=(i,f)=>'<note>'+(f?'':'<chord/>')+'<unpitched><display-step>'+DP[i][0]+'</display-step><display-octave>'+DP[i][1]+'</display-octave></unpitched>'+dur(1)+(inst=='drums'&&i==2?'<notehead>x</notehead>':'')+'</note>';
-function items(){const S=A.step,P=!!M.grid;let it=[];
+function items(){const S=A.step,G=+$('sm').value||2,P=!!M.grid;let it=[];
 if(P){const by={};M.grid.forEach(([l,ks],i)=>ks.forEach(k=>(by[k]=by[k]||[]).push(i)));it=Object.keys(by).map(k=>({k:+k,n:1,p:by[k]}))}
 else if(M.chord)A.chords.forEach(c=>{const k=Math.max(0,Math.round((c.t-A.ph)/S));it.push({k,n:Math.max(1,Math.round((c.t+c.d-A.ph)/S)-k),h:c.n})});
-else M.ev.forEach(e=>it.push({k:Math.max(0,Math.round((e.t-A.ph)/S)),n:Math.max(1,Math.round(e.d/S)),m:e.m}));
-it.sort((a,b)=>a.k-b.k);it=it.filter((x,i,a)=>!i||x.k!=a[i-1].k);it.forEach((x,i)=>{if(it[i+1])x.n=Math.min(x.n,it[i+1].k-x.k)});
+else M.ev.filter(e=>e.d>=S*G*.5).forEach(e=>it.push({k:Math.max(0,Math.round((e.t-A.ph)/S/G)*G),n:Math.max(G,Math.round(e.d/S/G)*G),m:e.m}));
+it.sort((a,b)=>a.k-b.k);it=it.filter((x,i,a)=>!i||x.k!=a[i-1].k);it.forEach((x,i)=>{if(it[i+1])x.n=Math.min(x.n,it[i+1].k-x.k)});if(!P&&!M.chord)it.forEach((x,i)=>{const nx=it[i+1];if(nx&&nx.k-x.k-x.n<=G)x.n=nx.k-x.k});
 return it}
 function xml(){const P=!!M.grid,it=items();
 const mx=it.length?Math.ceil((it[it.length-1].k+1)/16):1,bp=Math.round(A.bpm);
@@ -142,7 +150,7 @@ $('dx').onclick=()=>{if(!A)return;const a=document.createElement('a');a.href=URL
 let lastK=-1e9,met=0,nextT=0,bi=0;
 function click(w,acc){const o=AC.createOscillator(),v=AC.createGain();o.frequency.value=acc?1500:1000;v.gain.setValueAtTime(.5,w);v.gain.exponentialRampToValueAtTime(.001,w+.05);o.connect(v);v.connect(AC.destination);o.start(w);o.stop(w+.06);setTimeout(()=>{$('mt').style.background=acc?'#ffb454':'#5a5d6b';setTimeout(()=>$('mt').style.background='',80)},Math.max(0,(w-AC.currentTime)*1000))}
 $('mt').onclick=()=>{met=!met;init();AC.resume();nextT=AC.currentTime+.1;bi=0;lastK=-1e9;$('mt').textContent=met?'⏹ Metronom':'🥁 Metronom'};
-setInterval(()=>{if(!met)return;const bt=60/(+$('bp').value||100);if(A&&!au.paused){const t=au.currentTime;for(let k=Math.max(lastK+1,Math.ceil((t-A.ph)/bt));A.ph+k*bt<t+.3;k++){if(A.ph+k*bt>=t)click(AC.currentTime+A.ph+k*bt-t,k%4==0);lastK=k}nextT=AC.currentTime+.1;bi=0}else{lastK=-1e9;while(nextT<AC.currentTime+.3){click(nextT,bi%4==0);nextT+=bt;bi++}}},80);
+setInterval(()=>{if(!met)return;const bt=60/(+$('bp').value||100),P0=A?A.ph+(+$('of').value||0)/1000:0;if(A&&!au.paused){const t=au.currentTime;for(let k=Math.max(lastK+1,Math.ceil((t-P0)/bt));P0+k*bt<t+.3;k++){if(P0+k*bt>=t)click(AC.currentTime+P0+k*bt-t,k%4==0);lastK=k}nextT=AC.currentTime+.1;bi=0}else{lastK=-1e9;while(nextT<AC.currentTime+.3){click(nextT,bi%4==0);nextT+=bt;bi++}}},80);
 const SPS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],SPF=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],FIF=[0,-5,2,-3,4,-1,6,1,-4,3,-2,5],KD=[[38,35,39,36,33,37,34],[34,37,33,36,32,35,31]];
 let YT=0,YB=0;const yp=d=>YB-(d-30)*4,
 TX=(x,y,t,z=12,e='')=>'<text x="'+x+'" y="'+y+'" font-size="'+z+'" '+e+'>'+t+'</text>',LN=(a,b,c,d,w=1)=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="#000" stroke-width="'+w+'"/>';

@@ -15,7 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o app.zip -d public
+      - run: |
+          mkdir public
+          cp index.html manifest.json sw.js icon.svg public/
+          cd public && zip ../songtabs.zip *
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
@@ -23,7 +26,7 @@ jobs:
         with:
           tag_name: v${{ github.run_number }}
           name: SongTabs v${{ github.run_number }}
-          files: app.zip
+          files: songtabs.zip
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -33,3 +36,4 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+        

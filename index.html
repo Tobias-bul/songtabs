@@ -11,7 +11,7 @@ button{flex:1;padding:12px;border-radius:10px;background:#2a2c36;color:#eee;bord
 <h1>🎵 SongTabs</h1>
 <div class="r"><label class="b">Nahrát MP3 / MP4<input id="f" type="file" accept="audio/*,video/*"></label>
 <select id="i"><option value="kalimba">Kalimba (17 jazyčků)</option><option value="stylophone">Stylophone</option><option value="piano">Klavír</option><option value="ukulele">Ukulele – akordy</option><option value="guitar">Kytara – akordy</option><option value="cajon">Cajón</option><option value="drums">Bicí</option></select></div>
-<div class="r"><select id="mo"><option value="orig">🔊 Původní zvuk</option><option value="syn">🎹 Jen nástroj</option><option value="both">🎧 Obojí</option></select><select id="ra"><option value="250">Melodie: bez basů</option><option value="150">Melodie: i s basy</option><option value="400">Melodie: jen výšky</option></select></div><div class="r"><select id="sr"><option value="m">Zdroj: celá nahrávka</option><option value="s">Zdroj: bez zpěvu (L−R)</option></select><select id="sm"><option value="0">Zápis: auto</option><option value="2">Zápis: osminy</option><option value="1">Zápis: šestnáctiny</option><option value="4">Zápis: čtvrťové</option></select><select id="cl"><option value="0.55">Čištění: silné</option><option value="0.35" selected>Čištění: střední</option><option value="0.15">Čištění: slabé</option></select></div><div class="r"><button id="mt">🥁 Metronom</button><input id="bp" type="number" value="100" min="40" max="220" step="0.1"><input id="of" type="number" value="0" step="10" title="posun v ms"><button id="h2">½×</button><button id="d2">2×</button></div><div class="r"><button id="ds">⬇ Noty SVG</button><button id="dx">⬇ MusicXML</button><button id="dp">🖨 PDF</button></div><div id="st">Vyber písničku.</div>
+<div class="r"><select id="mo"><option value="orig">🔊 Původní zvuk</option><option value="syn">🎹 Jen nástroj</option><option value="both">🎧 Obojí</option></select><select id="ra"><option value="250">Melodie: bez basů</option><option value="150">Melodie: i s basy</option><option value="400">Melodie: jen výšky</option></select></div><div class="r"><select id="sr"><option value="m">Zdroj: celá nahrávka</option><option value="s">Zdroj: bez zpěvu (L−R)</option></select><select id="sm"><option value="0">Zápis: auto</option><option value="2">Zápis: osminy</option><option value="1">Zápis: šestnáctiny</option><option value="4">Zápis: čtvrťové</option></select><select id="cl"><option value="0.55">Čištění: silné</option><option value="0.35" selected>Čištění: střední</option><option value="0.15">Čištění: slabé</option></select></div><div class="r"><select id="dm"><option value="a">Bicí: auto</option><option value="g">Bicí: vlastní doprovod</option><option value="d">Bicí: z nahrávky</option></select></div><div class="r"><button id="mt">🥁 Metronom</button><input id="bp" type="number" value="100" min="40" max="220" step="0.1"><input id="of" type="number" value="0" step="10" title="posun v ms"><button id="h2">½×</button><button id="d2">2×</button></div><div class="r"><button id="ds">⬇ Noty SVG</button><button id="dx">⬇ MusicXML</button><button id="dp">🖨 PDF</button></div><div id="st">Vyber písničku.</div>
 <canvas id="cv"></canvas><audio id="au" controls></audio><div id="sh"></div><pre id="tx"></pre>
 <script>
 const $=i=>document.getElementById(i),N=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],SC=[0,2,4,5,7,9,11],
@@ -24,10 +24,10 @@ const itp=(a,t)=>{const i=Math.floor(t);return i<0||i+1>=a.length?0:a[i]*(1-t+i)
 $('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;au.src=URL.createObjectURL(f);$('st').textContent='Dekóduji…';
 try{const X=new (window.AudioContext||window.webkitAudioContext)({sampleRate:22050});const ab=await X.decodeAudioData(await f.arrayBuffer());X.close();
 AB=ab;OV=0;await run()}catch(er){$('st').textContent='Chyba: '+er.message}};
-async function run(){$('st').textContent='Analyzuji…';A=await analyze(AB,+$('ra').value,$('sr').value,+$('cl').value,OV);$('bp').value=A.bpm.toFixed(1);$('st').textContent='Hotovo · '+A.bpm.toFixed(1)+' BPM · '+(A.sw?'swingový':'rovný')+' groove'+(A.gen?' · bicí dopsány (v písničce nejsou)':'')+' · modré noty = zpěv/střed';render()}
-let OV=0;$('ra').onchange=$('sr').onchange=$('cl').onchange=()=>AB&&run();$('h2').onclick=()=>{if(A){OV=A.bpm/2;run()}};$('d2').onclick=()=>{if(A){OV=A.bpm*2;run()}};$('sm').onchange=()=>A&&render();
+async function run(){$('st').textContent='Analyzuji…';A=await analyze(AB,+$('ra').value,$('sr').value,+$('cl').value,OV,$('dm').value);$('bp').value=A.bpm.toFixed(1);$('st').textContent='Hotovo · '+A.bpm.toFixed(1)+' BPM · '+(A.sw?'swingový':'rovný')+' groove'+(A.gen?' · bicí dopsány (v písničce nejsou)':'')+' · modré noty = zpěv/střed';render()}
+let OV=0;$('ra').onchange=$('sr').onchange=$('cl').onchange=$('dm').onchange=()=>AB&&run();$('h2').onclick=()=>{if(A){OV=A.bpm/2;run()}};$('d2').onclick=()=>{if(A){OV=A.bpm*2;run()}};$('sm').onchange=()=>A&&render();
 $('i').onchange=e=>{inst=e.target.value;render()};
-async function analyze(ab,lowHz,mode,cl=.35,ovr=0){
+async function analyze(ab,lowHz,mode,cl=.35,ovr=0,dm='a'){
 const ds=Math.max(1,Math.round(ab.sampleRate/22050)),sr=ab.sampleRate/ds,nc=ab.numberOfChannels,c0=ab.getChannelData(0),c1=ab.getChannelData(nc>1?1:0),L=Math.min(Math.floor(ab.length/ds),sr*360),mid=new Float32Array(L),sd=nc>1?new Float32Array(L):null;
 for(let i=0;i<L;i++){let a=0,b=0;for(let k=0;k<ds;k++){a+=c0[i*ds+k];b+=c1[i*ds+k]}a/=ds;b/=ds;mid[i]=(a+b)/2;if(sd)sd[i]=(a-b)/2}
 const src=mode=='s'&&sd?sd:mid,n=4096,hop=1024,h2=n/2,dt=hop/sr,offB=.11,offN=n/4/sr,bf=sr/n,F=Math.floor((L-n)/hop),win=new Float32Array(n);
@@ -43,21 +43,22 @@ if(sd){let em=0,es=0;for(let i=f*hop;i<f*hop+n;i+=4){em+=mid[i]*mid[i];es+=sd[i]
 let sx=0,sy=0;const a0=Math.round(300/bf),a1=Math.round(2000/bf);for(let f=0;f<F;f+=2){const o=f*kmax;let fm=0;for(let k=a0;k<a1;k++)fm=Math.max(fm,SM[o+k]);for(let k=a0;k<a1;k++){const a=SM[o+k],l=SM[o+k-1],r=SM[o+k+1];if(a>l&&a>=r&&a>.3*fm){const d=.5*(l-r)/(l-2*a+r),mm=69+12*Math.log2((k+d)*bf/440),an=2*Math.PI*(mm-Math.round(mm));sx+=a*Math.cos(an);sy+=a*Math.sin(an)}}}
 const ref=440*2**(Math.atan2(sy,sx)/(2*Math.PI)/12);
 // melodie: salience + Viterbi
-const SW=new Float32Array(F*kmax);for(let f=0;f<F;f++){const o=f*kmax;let acc=0,q=0,fx=0;for(let k=0;k<kmax;k++)fx=Math.max(fx,SM[o+k]);for(let k=0;k<kmax;k++){if(k+12<kmax){acc+=SM[o+k+12];q++}if(k-13>=0){acc-=SM[o+k-13];q--}SW[o+k]=SM[o+k]/(acc/Math.max(q,1)+.04*fx+1e-6)}}
+const SW=new Float32Array(F*kmax);for(let f=0;f<F;f++){const o=f*kmax;let acc=0,q=0,fx=0;for(let k=0;k<12;k++){acc+=SM[o+k];q++}for(let k=Math.round(200/bf);k<Math.round(2000/bf);k++)fx=Math.max(fx,SM[o+k]);for(let k=0;k<kmax;k++){if(k+12<kmax){acc+=SM[o+k+12];q++}if(k-13>=0){acc-=SM[o+k-13];q--}SW[o+k]=SM[o+k]/(acc/Math.max(q,1)+.04*fx+1e-6)}}
 const mLo=Math.max(36,Math.ceil(69+12*Math.log2(lowHz/440))),S=88-mLo+1,sal=new Float32Array(F*S),fmx=new Float32Array(F),flat=new Float32Array(F);
 for(let f=0;f<F;f++){const o=f*kmax;let mx=0,sm=0;for(let j=0;j<S;j++){const fq=ref*2**((mLo+j-69)/12);let a1=0,hs=0;for(let h=1;h<=4;h++){const b=Math.round(fq*h/bf);if(b+1>=kmax)break;const a=Math.sqrt(Math.max(SW[o+b-1],SW[o+b],SW[o+b+1]));if(h==1)a1=a;else hs+=(1.1-.2*h)*a}const v=a1*(1+hs);sal[f*S+j]=v;sm+=v;if(v>mx)mx=v}fmx[f]=mx;if(mx>0){for(let j=0;j<S;j++)sal[f*S+j]/=mx;flat[f]=sm/mx/S}}
-const avg=fmx.reduce((a,b)=>a+b,0)/F,U=S,NS=S+1;
+const avg=[...fmx].sort((a,b)=>a-b)[F>>1],U=S,NS=S+1;
 const vit=(ra,rb)=>{const bp=new Uint8Array(F*NS),em=(f,j)=>j==U?.3+Math.max(0,flat[f]-.3)*2.5+(fmx[f]<.3*avg?2:0):(mLo+j<ra||mLo+j>rb)?0:sal[f*S+j]**3*Math.max(.3,1-.03*Math.abs(mLo+j-73));
 let sc=new Float32Array(NS),ns=new Float32Array(NS);for(let j=0;j<NS;j++)sc[j]=em(0,j);
 for(let f=1;f<F;f++){for(let j=0;j<NS;j++){let b=-1e9,bi=0;for(let i=0;i<NS;i++){const v=sc[i]-(i==j?0:(i==U||j==U)?.3:.06*Math.min(Math.abs(i-j),12));if(v>b){b=v;bi=i}}ns[j]=b+em(f,j);bp[f*NS+j]=bi}[sc,ns]=[ns,sc]}
 const st=new Int16Array(F);let bj=0,bv=-1e9;for(let j=0;j<NS;j++)if(sc[j]>bv){bv=sc[j];bj=j}for(let f=F-1;f>=0;f--){st[f]=bj;bj=bp[f*NS+bj]}return st},
-mk=st=>{const o=[];for(let i=0,s=0;i<=F;i++)if(i==F||st[i]!=st[s]){if(st[s]!=U&&i-s>=3){let c=0;for(let q=s;q<i;q++)c+=cn[q];o.push({t:s*dt+offN,d:(i-s)*dt,m:mLo+st[s],v:c/(i-s)})}s=i}return o};
+mk=st=>{const o=[],push=(s,e)=>{if(e-s<2)return;let c=0;for(let q=s;q<e;q++)c+=cn[q];o.push({t:s*dt+offN,d:(e-s)*dt,m:mLo+st[s],v:c/(e-s)})};
+for(let i=0,s=0;i<=F;i++)if(i==F||st[i]!=st[s]){if(st[s]!=U&&i-s>=3){const bb=Math.round(ref*2**((mLo+st[s]-69)/12)/bf),am=q=>Math.max(SM[q*kmax+bb-1],SM[q*kmax+bb],SM[q*kmax+bb+1]);let a0=s;for(let q=s+2;q<i;q++)if(am(q)>1.4*am(q-1)&&am(q-1)<=1.1*am(q-2)&&q-a0>=2){push(a0,q);a0=q}push(a0,i)}s=i}return o};
 let st1=vit(0,99),notes=mk(st1);
-{const hist=new Array(100).fill(0);notes.forEach(o=>{if(o.d>=.25)hist[o.m]+=o.d*(1+.04*(o.m-60))});let bw=0,b0=mLo;for(let a=mLo;a<=88-13;a++){let w=0;for(let m=a;m<=a+13;m++)w+=hist[m];if(w>bw){bw=w;b0=a}}if(bw>0)notes=mk(vit(b0-1,b0+14))}
+{const hist=new Array(100).fill(0);notes.forEach(o=>{if(o.d>=.25)hist[o.m]+=o.d*(1+.04*(o.m-60))});let bw=0,b0=mLo;for(let a=mLo;a<=88-24;a++){let w=0;for(let m=a;m<=a+24;m++)w+=hist[m];if(w>bw){bw=w;b0=a}}if(bw>0)notes=mk(vit(b0-1,b0+25))}
 {notes.forEach(o=>{const sf=Math.round((o.t-offN)/dt),ef=Math.max(sf+1,sf+Math.round(o.d/dt));let q=0;for(let i=sf;i<ef&&i<F;i++)q+=fmx[i];o.q=q/(ef-sf)/avg});
 const mq=notes.map(o=>o.q).sort((a,b)=>a-b)[notes.length>>1]||1,h=new Array(12).fill(0);let tot=0;notes.forEach(o=>{h[pc(o.m)]+=o.d;tot+=o.d});
 let bk=0,bz=-1;for(let t=0;t<12;t++){let z=0;SC.forEach(d=>z+=h[(t+d)%12]);if(z>bz){bz=z;bk=t}}
-const md=notes.map(o=>o.m).sort((a,b)=>a-b)[notes.length>>1]||60,kept=notes.filter(o=>o.q>=cl*mq&&o.m>=md-6&&(SC.includes(pc(o.m-bk))||h[pc(o.m)]>=.06*tot));
+const md=notes.map(o=>o.m).sort((a,b)=>a-b)[notes.length>>1]||60,kept=notes.filter(o=>o.q>=cl*mq&&o.m>=md-14&&(SC.includes(pc(o.m-bk))||h[pc(o.m)]>=.06*tot));
 kept.forEach(o=>{const sf=Math.round((o.t-offN)/dt);let b=-1,bi=-1;for(let i=Math.max(1,sf-3);i<=Math.min(F-1,sf+1);i++)if(env[i]>b){b=env[i];bi=i}if(bi>0&&b>0)o.t=bi*dt+offB});
 kept.sort((a,b)=>a.t-b.t);notes.splice(0,notes.length,...kept)}
 // tempo, fáze, první doba
@@ -84,8 +85,12 @@ for(let b=0;b<nB;b++){if(bdn[b]<3)continue;const fill=bdn[b]>Math.max(1.6*med,me
 let c2=0,c3=0;[...R.k,...R.s,...R.h].forEach(k=>{if(k%4==2)c2++;if(k%4==3)c3++});
 const ho=new Array(8).fill(0),nbar=Math.max(1,F*dt/(beat*4));new Set([...R.k,...R.s,...R.h]).forEach(k=>{if(k%2==0)ho[(k/2)%8]++});
 let str=ho.map(v=>v/nbar>.45);if(!str[0]||str.filter(v=>v).length<3)str=[1,0,1,1,0,1,1,1].map(v=>!!v);
-let gen=false;const bks=new Array(nB).fill(0);[...R.k,...R.s].forEach(k=>bks[k>>4]++);if(bks.filter(v=>v>=3).length<.2*nB){gen=true;dr.k=[];dr.s=[];dr.h=[];const bq=beat*4,nbr=Math.ceil((F*dt-ph)/bq),on=new Set(notes.map(o=>Math.floor((o.t-ph)/bq))),sl=B<90,fa=B>135;
-for(let b=0;b<nbr;b++){if(!on.has(b))continue;const f4=b%4==3&&b>0,K=f4?[0]:sl?[0,8]:fa?[0,6,8,14]:[0,8,10],Sn=f4?[4,8,10,12,13,14,15]:[4,12],H=f4?[0,2,4,6]:sl?[0,4,8,12]:[0,2,4,6,8,10,12,14];K.forEach(i=>dr.k.push(b*16+i));Sn.forEach(i=>dr.s.push(b*16+i));H.forEach(i=>dr.h.push(b*16+i))}}
+let gen=false;const bhh=new Array(nB).fill(0);R.h.forEach(k=>bhh[k>>4]++);
+if(dm=='g'||(dm=='a'&&bhh.filter(v=>v>=3).length<.2*nB)){gen=true;dr.k=[];dr.s=[];dr.h=[];const bq=beat*4,nbr=Math.ceil((F*dt-ph)/bq),eb=new Array(nbr+2).fill(0);notes.forEach(o=>{const b=Math.floor((o.t-ph)/bq);if(b>=0&&b<nbr)eb[b]++});
+const me=eb.filter(v=>v).sort((a,b)=>a-b)[eb.filter(v=>v).length>>1]||1;
+for(let b=0;b<nbr;b++){if(!eb[b])continue;const lv=eb[b]>1.25*me?2:eb[b]<.75*me?0:1,fill=(b%4==3&&b>0)||(eb[b+1]>1.4*eb[b]&&b>0),
+K=fill?[0]:lv==0?[0]:lv==1?[0,8,b%2?14:10]:[0,6,8,10,14],Sn=fill?[4,8,10,12,13,14,15]:lv==0?[12]:[4,12],H=fill?[0,2,4,6]:lv==0?[0,4,8,12]:[0,2,4,6,8,10,12,14];
+K.forEach(i=>dr.k.push(b*16+i));Sn.forEach(i=>dr.s.push(b*16+i));H.forEach(i=>dr.h.push(b*16+i))}}
 return{gen,notes,chords,bpm:B,beat,ph,step,dr,str,sw:c3>1.4*c2&&c3>nB*2}}
 function fold(m,a,b){while(m<a)m+=12;while(m>b)m-=12;return m}
 function snap(m){for(let d=0;d<3;d++){if(SC.includes(pc(m+d)))return m+d;if(SC.includes(pc(m-d)))return m-d}return m}
@@ -168,16 +173,16 @@ function click(w,acc){const o=AC.createOscillator(),v=AC.createGain();o.frequenc
 $('mt').onclick=()=>{met=!met;init();AC.resume();nextT=AC.currentTime+.1;bi=0;lastK=-1e9;$('mt').textContent=met?'⏹ Metronom':'🥁 Metronom'};
 setInterval(()=>{if(!met)return;const bt=60/(+$('bp').value||100),P0=A?A.ph+(+$('of').value||0)/1000:0;if(A&&!au.paused){const t=au.currentTime;for(let k=Math.max(lastK+1,Math.ceil((t-P0)/bt));P0+k*bt<t+.3;k++){if(P0+k*bt>=t)click(AC.currentTime+P0+k*bt-t,k%4==0);lastK=k}nextT=AC.currentTime+.1;bi=0}else{lastK=-1e9;while(nextT<AC.currentTime+.3){click(nextT,bi%4==0);nextT+=bt;bi++}}},80);
 const SPS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],SPF=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],FIF=[0,-5,2,-3,4,-1,6,1,-4,3,-2,5],KD=[[38,35,39,36,33,37,34],[34,37,33,36,32,35,31]];
-let YT=0,YB=0;const yp=d=>YB-(d-30)*4,
+let YT=0,YB=0,LY=0,LD=0;const yp=d=>YB-(d-30)*4,
 TX=(x,y,t,z=12,e='')=>'<text x="'+x+'" y="'+y+'" font-size="'+z+'" '+e+'>'+t+'</text>',LN=(a,b,c,d,w=1)=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="#000" stroke-width="'+w+'"/>';
 function keyf(it){const h=new Array(12).fill(0);it.forEach(x=>{if(x.m!=null)h[pc(x.m)]+=x.n});let b=-1,k=0;for(let t=0;t<12;t++){let q=.5*h[t]+.3*h[(t+7)%12];SC.forEach(d=>q+=h[(t+d)%12]);if(q>b){b=q;k=t}}return FIF[k]}
 function rsym(x,d){const y=YT;if(d>=16)return'<rect x="'+x+'" y="'+(y+8)+'" width="10" height="4"/>';if(d>=8)return'<rect x="'+x+'" y="'+(y+12)+'" width="10" height="4"/>';
 if(d>=4)return'<path d="M'+x+' '+(y+8)+'l6 5l-6 6l6 6" fill="none" stroke="#000" stroke-width="2"/>';return LN(x+5,y+10,x,y+24,1.5)+'<circle cx="'+(x+3)+'" cy="'+(y+11)+'" r="2.2"/>'+(d==1?'<circle cx="'+(x+1)+'" cy="'+(y+17)+'" r="2.2"/>':'')}
-function nsym(x,m,d,f){const n=(f>=0?SPS:SPF)[pc(m)],Lt='CDEFGAB'.indexOf(n[0]),ac=n[1]=='#'?1:n[1]=='b'?-1:0,dn=(Math.floor(m/12)-1)*7+Lt;let ka=0;if(f>0&&'FCGDAEB'.slice(0,f).includes(n[0]))ka=1;if(f<0&&'BEADGCF'.slice(0,-f).includes(n[0]))ka=-1;
-const y=yp(dn);let o='';for(let q=28;q>=dn;q-=2)o+=LN(x-8,yp(q),x+8,yp(q));for(let q=40;q<=dn;q+=2)o+=LN(x-8,yp(q),x+8,yp(q));
+function nsym(x,m,d,f,bm){const n=(f>=0?SPS:SPF)[pc(m)],Lt='CDEFGAB'.indexOf(n[0]),ac=n[1]=='#'?1:n[1]=='b'?-1:0,dn=(Math.floor(m/12)-1)*7+Lt;let ka=0;if(f>0&&'FCGDAEB'.slice(0,f).includes(n[0]))ka=1;if(f<0&&'BEADGCF'.slice(0,-f).includes(n[0]))ka=-1;
+const y=yp(dn);LY=y;LD=dn;let o='';for(let q=28;q>=dn;q-=2)o+=LN(x-8,yp(q),x+8,yp(q));for(let q=40;q<=dn;q+=2)o+=LN(x-8,yp(q),x+8,yp(q));
 if(ac!=ka)o+=TX(x-14,y+5,ac>0?'♯':ac<0?'♭':'♮',14);
 o+='<ellipse cx="'+x+'" cy="'+y+'" rx="5" ry="3.8" transform="rotate(-20 '+x+' '+y+')" fill="'+(d<8?'#000':'#fff')+'" stroke="#000" stroke-width="1.2"/>';
-if(d<16){const up=dn<34,sx=up?x+4.6:x-4.6,ey=up?y-28:y+28;o+=LN(sx,y,sx,ey,1.2);const nf=d==1?2:[2,3].includes(d)?1:0;for(let i=0;i<nf;i++){const fy=ey+(up?i*5:-i*5);o+='<path d="M'+sx+' '+fy+(up?'c0 6 8 8 6 16':'c0 -6 8 -8 6 -16')+'" fill="none" stroke="#000" stroke-width="1.5"/>'}}
+if(d<16&&!bm){const up=dn<34,sx=up?x+4.6:x-4.6,ey=up?y-28:y+28;o+=LN(sx,y,sx,ey,1.2);const nf=d==1?2:[2,3].includes(d)?1:0;for(let i=0;i<nf;i++){const fy=ey+(up?i*5:-i*5);o+='<path d="M'+sx+' '+fy+(up?'c0 6 8 8 6 16':'c0 -6 8 -8 6 -16')+'" fill="none" stroke="#000" stroke-width="1.5"/>'}}
 if([12,6,3].includes(d))o+='<circle cx="'+(x+9)+'" cy="'+(y-(dn%2?0:4))+'" r="1.6"/>';return o}
 function sheet(){const it=items(),P=!!M.grid,C=!!M.chord,W=420,nb=2,sy=108,f=P||C?0:keyf(it),hd=62+(f?Math.abs(f)*8+4:0),bw=(W-hd-10)/nb,mx=it.length?Math.ceil((it[it.length-1].k+1)/16):1,ns=Math.ceil(mx/nb),DP=[31,35,39];
 let o=TX(10,18,inst+'   ♩ = '+Math.round(A.bpm)+(inst=='kalimba'?'   (transpozice '+(M.tr>0?'+':'')+M.tr+')':''),13,'font-weight="bold"');
@@ -186,15 +191,19 @@ for(let i=0;i<5;i++)o+=LN(10,YT+i*8,xe,YT+i*8);o+=LN(10,YT,10,YB,1.5);
 o+=P?'<rect x="16" y="'+(YT+8)+'" width="3" height="16"/><rect x="22" y="'+(YT+8)+'" width="3" height="16"/>':TX(14,YB-5,'𝄞',46);
 for(let i=0;i<Math.abs(f);i++)o+=TX(44+i*8,yp(KD[f<0?1:0][i])+5,f>0?'♯':'♭',16);
 if(s==0)o+=TX(10+hd-24,YT+16,'4',17,'font-weight="bold"')+TX(10+hd-24,YT+32,'4',17,'font-weight="bold"');
-for(let j=0;j<nbs;j++){const b=s*nb+j,bx=10+hd+j*bw,X=p=>bx+8+p/16*(bw-14),its=it.filter(x=>x.k>=b*16&&x.k<b*16+16),gr={};let cur=0;
+for(let j=0;j<nbs;j++){const b=s*nb+j,bx=10+hd+j*bw,X=p=>bx+8+p/16*(bw-14),its=it.filter(x=>x.k>=b*16&&x.k<b*16+16),gr={};const ps=[];let cur=0;
 const rs=(p,n)=>{if(C)return;for(const d of D)while(n>=d){o+=rsym(X(p),d);p+=d;n-=d}};
 for(const x of its){const p=x.k-b*16;rs(cur,p-cur);const px=X(p);
 if(P){x.p.forEach(i=>{const y=yp(DP[i]);o+=(inst=='drums'&&i==2)?LN(px-4,y-4,px+4,y+4,1.6)+LN(px-4,y+4,px+4,y-4,1.6):'<ellipse cx="'+px+'" cy="'+y+'" rx="4.8" ry="3.6" transform="rotate(-20 '+px+' '+y+')"/>'});const lo=yp(DP[Math.min(...x.p)]);(gr[p>>2]=gr[p>>2]||[]).push([px,lo]);cur=p+1}
 else if(C){o+=TX(px,YT-8,x.h,13,'font-weight="bold"');const n=Math.min(x.n,16-p);for(let q=p;q<p+n;q+=4)o+=LN(X(q)-3,YT+22,X(q)+3,YT+10,1.8);cur=p+n}
-else{const n=Math.min(x.n,16-p),d=D.find(d=>d<=n);o+=nsym(px,x.m,d,f)+((inst=='kalimba'||inst=='stylophone')?TX(px-3,YB+32,x.l,11):'');cur=p+d}}
+else{const n=Math.min(x.n,16-p),d=D.find(d=>d<=n);ps.push({p,px,m:x.m,d,l:x.l});cur=p+d}}
 rs(cur,16-cur);
+{const gp={};ps.forEach(q=>{if(q.d<=2)(gp[q.p>>2]=gp[q.p>>2]||[]).push(q)});
+ps.forEach(q=>{o+=nsym(q.px,q.m,q.d,f,q.d<=2&&gp[q.p>>2].length>1)+((inst=='kalimba'||inst=='stylophone')?TX(q.px-3,YB+32,q.l,11):'');q.y=LY;q.dn=LD});
+Object.values(gp).forEach(g=>{if(g.length<2)return;const up=g.reduce((a,q)=>a+q.dn,0)/g.length<34,ey=up?Math.min(...g.map(q=>q.y))-28:Math.max(...g.map(q=>q.y))+28,dx=up?4.6:-4.6;g.forEach(q=>o+=LN(q.px+dx,q.y,q.px+dx,ey,1.2));
+o+=LN(g[0].px+dx,ey,g[g.length-1].px+dx,ey,3);const s6=g.filter(q=>q.d==1);if(s6.length>1)o+=LN(s6[0].px+dx,ey+(up?5:-5),s6[s6.length-1].px+dx,ey+(up?5:-5),3)})}
 Object.values(gr).forEach(g=>{const ty=YT-12;g.forEach(([x,y])=>o+=LN(x+4.6,y,x+4.6,ty,1.2));if(g.length>1){const a=g[0][0]+4.6,z=g[g.length-1][0]+4.6;o+=LN(a,ty,z,ty,3)+LN(a,ty+5,z,ty+5,3)}else o+='<path d="M'+(g[0][0]+4.6)+' '+ty+'c0 6 8 8 6 16" fill="none" stroke="#000" stroke-width="1.5"/>'});
-o+=LN(bx+bw,YT,bx+bw,YB,s*nb+j==mx-1?3:1)}}
+if(inst=='piano')A.chords.forEach(c=>{const k=Math.round((c.t-A.ph)/A.step);if(k>=b*16&&k<b*16+16)o+=TX(X(k-b*16),YT-8,c.n,12,'font-weight="bold" fill="#06c"')});o+=LN(bx+bw,YT,bx+bw,YB,s*nb+j==mx-1?3:1)}}
 return'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+(ns*sy+40)+'"><rect width="100%" height="100%" fill="#fff"/><g font-family="\'Noto Music\',\'Bravura\',\'Segoe UI Symbol\',\'Apple Symbols\',sans-serif" fill="#000">'+o+'</g></svg>'}
 $('ds').onclick=()=>{if(!A)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([sheet()],{type:'image/svg+xml'}));a.download=inst+'-noty.svg';a.click()};
 draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
